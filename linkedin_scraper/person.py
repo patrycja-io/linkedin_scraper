@@ -31,6 +31,7 @@ class Person(Scraper):
         scrape=True,
         close_on_complete=True,
         time_to_wait_after_login=0,
+        analyze_scam=False,
     ):
         self.linkedin_url = linkedin_url
         self.name = name
@@ -41,6 +42,8 @@ class Person(Scraper):
         self.accomplishments = accomplishments or []
         self.also_viewed_urls = []
         self.contacts = contacts or []
+        self.scam_assessment = None
+        self.analyze_scam = analyze_scam
 
         if driver is None:
             try:
@@ -62,6 +65,34 @@ class Person(Scraper):
 
         if scrape:
             self.scrape(close_on_complete)
+
+    def analyze_scam_risk(self):
+        """Analyze profile text with the optional AntiScam engine.
+
+        The score describes scam-like content in the collected text. It is not
+        an identity or authenticity verification for the LinkedIn member.
+        """
+        try:
+            from antiscam import calculate_risk
+        except ImportError as error:
+            raise ImportError(
+                "AntiScam is optional. Install it with "
+                "`pip install 'linkedin_scraper[antiscam]'`."
+            ) from error
+
+        parts = [self.name, self.about]
+        parts.extend(
+            value
+            for experience in self.experiences
+            for value in (
+                getattr(experience, "position_title", None),
+                getattr(experience, "institution_name", None),
+                getattr(experience, "description", None),
+            )
+        )
+        text = "\n".join(str(part) for part in parts if part)
+        self.scam_assessment = calculate_risk(text)
+        return self.scam_assessment
 
     def add_about(self, about):
         self.about.append(about)
@@ -286,6 +317,9 @@ class Person(Scraper):
 
         # get education
         self.get_educations()
+
+        if self.analyze_scam:
+            self.analyze_scam_risk()
 
         driver.get(self.linkedin_url)
 

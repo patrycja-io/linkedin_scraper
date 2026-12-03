@@ -23,6 +23,16 @@ Zbiera dane użytkowników LinkedIn
 ```bash
 pip3 install --user linkedin_scraper
 ```
+
+AntiScam profile-text analysis is optional. Install the integration with:
+
+```bash
+pip install "linkedin_scraper[antiscam]"
+```
+
+The AntiScam engine requires its trained model. From a checkout of the
+`Kondexor2000/antiscam` repository, install its dependencies and run
+`python train.py` before enabling analysis.
 ## Ustawienia
 
 Najpierw musisz ustawić lokalizację chromedriver poprzez
@@ -44,6 +54,34 @@ email = "some-email@email.address"
 password = "password123"
 actions.login(driver, email, password) # if email and password isnt given, it'll prompt in terminal
 person = Person("https://www.linkedin.com/in/joey-sham-aa2a50122", driver=driver)
+```
+
+To scan the collected profile text with AntiScam, pass `analyze_scam=True`:
+
+```python
+person = Person(
+    "https://www.linkedin.com/in/example",
+    driver=driver,
+    analyze_scam=True,
+)
+print(person.scam_assessment)
+```
+
+You can also call `person.analyze_scam_risk()` after scraping. The result
+assesses scam-like language and links in the collected text; it does not verify
+the member's identity or establish that a profile is fraudulent.
+
+The AntiScam end-to-end test uses the real scoring engine and a trained model.
+From the AntiScam checkout, run `python train.py`, then from this repository
+set `PYTHONPATH` to the AntiScam checkout root (the directory containing the
+`antiscam` package), then run `python -m pytest test/test_antiscam_e2e.py -q`
+with the AntiScam package installed (for example,
+`pip install "linkedin_scraper[antiscam]"`). In PowerShell:
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path ..\..\antiscam).Path
+python -c "import antiscam; print(antiscam.__file__)"
+python -m pytest test/test_antiscam_e2e.py -q
 ```
 
 **NOTE**: The account used to log-in should have it's language set English to make sure everything works as expected.
